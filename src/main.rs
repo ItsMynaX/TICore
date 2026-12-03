@@ -1,12 +1,13 @@
-mod system;
+#![allow(non_snake_case)]
 
 use anyhow::{bail, Result};
 use std::ffi::OsStr;
-use std::io::Write;
 use std::os::windows::ffi::OsStrExt;
-use std::process::Command;
 use windows::core::PCWSTR;
-use windows::Win32::UI::Shell::{IsUserAnAdmin, ShellExecuteW};
+use windows::Win32::Foundation::{CloseHandle, HANDLE};
+use windows::Win32::Security::{GetTokenInformation, TokenElevation, TOKEN_ELEVATION, TOKEN_QUERY};
+use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
+use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -33,22 +34,51 @@ fn enable_ansi() {
 
 fn usage() {
     println!("{C}TICore{R} {D}v{VERSION}{R}");
-    println!("  -TI <exe>   run as TrustedInstaller");
-    println!("  -S  <exe>   run as SYSTEM");
-    println!("  -version    print version");
+    println!("  -TI <cmd> [--headless]   run as TrustedInstaller");
+    println!("  -S  <cmd> [--headless]   run as SYSTEM");
+    println!("  -version                 print version");
 }
 
-fn is_admin() -> bool {
-    unsafe { IsUserAnAdmin().as_bool() }
+/// True only if the *current process token* is elevated (UAC-approved),
+/// not merely a member of the Administrators group.
+fn is_elevated() -> bool {
+    unsafe {
+        let mut token = HANDLE::default();
+        if OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token).is_err() {
+            return false;
+        }
+
+        let mut elev = TOKEN_ELEVATION::default();
+        let mut size = 0u32;
+        let ok = GetTokenInformation(
+            token,
+            TokenElevation,
+            Some(&mut elev as *mut TOKEN_ELEVATION as *mut std::ffi::c_void),
+            std::mem::size_of::<TOKEN_ELEVATION>() as u32,
+            &mut size,
+        )
+            .is_ok();
+
+        let _ = CloseHandle(token);
+        ok && elev.TokenIsElevated != 0
+    }
 }
 
 fn quote(s: &str) -> String {
-    if s.contains(' ') { format!("\"{}\"", s.replace('"', "\\\"")) } else { s.to_string() }
+    if s.contains(' ') {
+        format!("\"{}\"", s.replace('"', "\\\""))
+    } else {
+        s.to_string()
+    }
 }
 
 fn self_elevate() -> Result<()> {
     let exe = std::env::current_exe()?;
-    let params: String = std::env::args().skip(1).map(|s| quote(&s)).collect::<Vec<_>>().join(" ");
+    let params: String = std::env::args()
+        .skip(1)
+        .map(|s| quote(&s))
+        .collect::<Vec<_>>()
+        .join(" ");
 
     let verb: Vec<u16> = OsStr::new("runas").encode_wide().chain(Some(0)).collect();
     let file: Vec<u16> = exe.as_os_str().encode_wide().chain(Some(0)).collect();
@@ -56,43 +86,17 @@ fn self_elevate() -> Result<()> {
 
     unsafe {
         let r = ShellExecuteW(
-            None, PCWSTR(verb.as_ptr()), PCWSTR(file.as_ptr()),
-            PCWSTR(p.as_ptr()), PCWSTR::null(), SW_SHOWNORMAL,
+            None,
+            PCWSTR(verb.as_ptr()),
+            PCWSTR(file.as_ptr()),
+            PCWSTR(p.as_ptr()),
+            PCWSTR::null(),
+            SW_SHOWNORMAL,
         );
-        if r.0 as usize <= 32 { bail!("elevation cancelled or failed"); }
+        if r.0 as usize <= 32 {
+            bail!("elevation cancelled or failed");
+        }
     }
-    Ok(())
-}
-
-fn svc_running(name: &str) -> bool {
-    Command::new("sc").args(["query", name]).output()
-        .map(|o| String::from_utf8_lossy(&o.stdout).contains("RUNNING"))
-        .unwrap_or(false)
-}
-
-fn proc_running(name: &str) -> bool {
-    Command::new("tasklist")
-        .args(["/fi", &format!("imagename eq {name}"), "/nh"])
-        .output()
-        .map(|o| String::from_utf8_lossy(&o.stdout).contains(name))
-        .unwrap_or(false)
-}
-
-fn ensure_ti() -> Result<()> {
-    if svc_running("TrustedInstaller") {
-        println!("  {G}✓{R} TrustedInstaller running");
-        return Ok(());
-    }
-    println!("  {Y}!{R} TrustedInstaller stopped");
-    print!("  Start? [y/N]: ");
-    std::io::stdout().flush()?;
-    let mut s = String::new();
-    std::io::stdin().read_line(&mut s)?;
-    if !matches!(s.trim().to_lowercase().as_str(), "y" | "yes") { bail!("aborted"); }
-    if !Command::new("sc").args(["start", "TrustedInstaller"]).status()?.success() {
-        bail!("start TrustedInstaller failed");
-    }
-    println!("  {G}✓{R} TrustedInstaller started");
     Ok(())
 }
 
@@ -100,9 +104,11 @@ fn main() -> Result<()> {
     enable_ansi();
     let a: Vec<String> = std::env::args().skip(1).collect();
 
-    // Info commands — never require elevation
     match a.first().map(String::as_str) {
-        None | Some("-h" | "--help") => { usage(); return Ok(()); }
+        None | Some("-h" | "--help") => {
+            usage();
+            return Ok(());
+        }
         Some("-version" | "--version" | "-V") => {
             println!("{C}TICore{R} v{VERSION}");
             return Ok(());
@@ -110,29 +116,43 @@ fn main() -> Result<()> {
         _ => {}
     }
 
-    // Work commands — require admin, re-launch elevated if needed
-    if !is_admin() {
+    if !is_elevated() {
         println!("{Y}!{R} elevation required — UAC prompt incoming");
         self_elevate()?;
         return Ok(());
     }
 
+    let headless = a.iter().any(|s| s == "--headless");
+    let rest: Vec<&String> = a.iter().skip(1).filter(|s| *s != "--headless").collect();
+
     match a.first().map(String::as_str) {
         Some("-S" | "--sys") => {
-            if a.len() < 2 { bail!("-S requires <exe>"); }
-            println!("  {C}→{R} SYSTEM");
-            if !proc_running("winlogon.exe") { bail!("winlogon.exe not found"); }
-            system::run_as_system(&a[1..].join(" "))?;
+            if rest.is_empty() {
+                bail!("-S requires a command");
+            }
+            let cmd = rest.iter().map(|s| quote(s)).collect::<Vec<_>>().join(" ");
+            println!(
+                "  {C}→{R} SYSTEM ({})",
+                if headless { "session 0" } else { "interactive" }
+            );
+            let token = ticore::token::acquire_system(!headless)?;
+            ticore::launch::spawn(&token, &cmd)?;
             println!("  {G}✓{R} spawned");
         }
         Some("-TI" | "--TI") => {
-            if a.len() < 2 { bail!("-TI requires <exe>"); }
-            println!("  {C}→{R} TrustedInstaller");
-            ensure_ti()?;
-            elevate_ti::Command::new(&a[1..].join(" "))?.spawn()?;
+            if rest.is_empty() {
+                bail!("-TI requires a command");
+            }
+            let cmd = rest.iter().map(|s| quote(s)).collect::<Vec<_>>().join(" ");
+            println!(
+                "  {C}→{R} TrustedInstaller ({})",
+                if headless { "session 0" } else { "interactive" }
+            );
+            let token = ticore::token::acquire_ti(!headless)?;
+            ticore::launch::spawn(&token, &cmd)?;
             println!("  {G}✓{R} spawned");
         }
-        Some(x) => bail!("unknown: {x}\n-TI <exe> | -S <exe> | -version"),
+        Some(x) => bail!("unknown: {x}\n-TI <cmd> | -S <cmd> | -version"),
         None => {}
     }
     Ok(())
