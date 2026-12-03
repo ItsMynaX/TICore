@@ -1,0 +1,1430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TICore — Run as SYSTEM & TrustedInstaller</title>
+  <meta name="description" content="TICore is a Rust-based CLI for Windows that spawns processes with NT AUTHORITY\SYSTEM and NT SERVICE\TrustedInstaller privileges." />
+  <meta name="theme-color" content="#08090c" />
+  <meta property="og:title" content="TICore — Run as SYSTEM & TrustedInstaller" />
+  <meta property="og:description" content="A Rust-based privilege escalation CLI for Windows. Run any process as SYSTEM or TrustedInstaller with intelligent UAC handling." />
+  <meta property="og:type" content="website" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ============================================================
+       DESIGN TOKENS
+       ============================================================ */
+    :root {
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --font-mono: 'JetBrains Mono', 'SF Mono', Consolas, monospace;
+
+      --bg: #08090c;
+      --bg-2: #0b0d12;
+      --surface: #10131a;
+      --surface-2: #151922;
+      --surface-3: #1a1f2a;
+      --border: rgba(255, 255, 255, 0.06);
+      --border-2: rgba(255, 255, 255, 0.10);
+      --border-hover: rgba(129, 140, 248, 0.35);
+
+      --text: #f2f5fa;
+      --text-2: #b6bfcc;
+      --muted: #737d8c;
+      --muted-2: #4d5664;
+
+      --accent: #818cf8;
+      --accent-2: #22d3ee;
+      --accent-3: #c084fc;
+      --accent-glow: rgba(129, 140, 248, 0.35);
+
+      --green: #34d399;
+      --amber: #fbbf24;
+      --red: #f87171;
+
+      --radius-sm: 8px;
+      --radius: 14px;
+      --radius-lg: 20px;
+      --radius-xl: 28px;
+
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+      --shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.5);
+      --shadow-lg: 0 30px 60px -20px rgba(0, 0, 0, 0.7);
+      --shadow-glow: 0 8px 40px -8px var(--accent-glow);
+
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    /* ============================================================
+       RESET & BASE
+       ============================================================ */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html {
+      scroll-behavior: smooth;
+      -webkit-text-size-adjust: 100%;
+      scroll-padding-top: 100px;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      font-size: 16px;
+      font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11', 'ss01';
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      overflow-x: hidden;
+    }
+
+    a { color: var(--accent); text-decoration: none; transition: color 0.2s var(--ease); }
+    a:hover { color: var(--accent-2); }
+
+    ::selection { background: rgba(129, 140, 248, 0.3); color: #fff; }
+
+    ::-webkit-scrollbar { width: 10px; height: 10px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb {
+      background: var(--surface-2);
+      border-radius: 10px;
+      border: 2px solid var(--bg);
+    }
+    ::-webkit-scrollbar-thumb:hover { background: var(--surface-3); }
+
+    /* Noise overlay for premium depth */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+      opacity: 0.025;
+      pointer-events: none;
+      z-index: 1;
+      mix-blend-mode: overlay;
+    }
+
+    /* ============================================================
+       LAYOUT
+       ============================================================ */
+    .container {
+      width: 100%;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 32px;
+      position: relative;
+    }
+
+    section { padding: 120px 0; position: relative; }
+
+    @media (max-width: 768px) {
+      section { padding: 80px 0; }
+      .container { padding: 0 20px; }
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 16px;
+    }
+    .eyebrow::before {
+      content: '';
+      width: 24px;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--accent));
+    }
+
+    .section-head {
+      max-width: 640px;
+      margin-bottom: 64px;
+    }
+    .section-head h2 {
+      font-size: clamp(2rem, 4vw, 2.75rem);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+      margin-bottom: 16px;
+      color: var(--text);
+    }
+    .section-head p {
+      font-size: 1.05rem;
+      color: var(--muted);
+      line-height: 1.7;
+    }
+
+    /* ============================================================
+       NAV
+       ============================================================ */
+    .nav {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(8, 9, 12, 0);
+      border-bottom: 1px solid transparent;
+      transition: background 0.3s var(--ease), border-color 0.3s var(--ease), backdrop-filter 0.3s var(--ease);
+    }
+    .nav.scrolled {
+      background: rgba(8, 9, 12, 0.72);
+      backdrop-filter: saturate(180%) blur(20px);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+      border-bottom-color: var(--border);
+    }
+    .nav-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 72px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 700;
+      font-size: 1.05rem;
+      color: var(--text);
+      letter-spacing: -0.01em;
+    }
+    .brand-mark {
+      position: relative;
+      display: grid;
+      place-items: center;
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-3));
+      color: #fff;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      font-weight: 600;
+      box-shadow: 0 4px 16px -4px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    }
+    .brand-mark::after {
+      content: '';
+      position: absolute;
+      inset: -1px;
+      border-radius: 11px;
+      padding: 1px;
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.3), transparent 50%);
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      pointer-events: none;
+    }
+    .brand span { color: var(--text); }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      list-style: none;
+    }
+    .nav-links a {
+      color: var(--muted);
+      font-size: 0.9rem;
+      font-weight: 500;
+      padding: 8px 14px;
+      border-radius: 8px;
+      transition: color 0.2s var(--ease), background 0.2s var(--ease);
+    }
+    .nav-links a:hover {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.04);
+    }
+    .nav-cta {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 18px;
+      background: var(--text);
+      color: var(--bg) !important;
+      font-weight: 600;
+      font-size: 0.88rem;
+      border-radius: 9px;
+      transition: transform 0.2s var(--ease), box-shadow 0.2s var(--ease);
+    }
+    .nav-cta:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 24px -8px rgba(255, 255, 255, 0.3);
+      color: var(--bg) !important;
+    }
+    .nav-cta svg { width: 16px; height: 16px; }
+
+    .mobile-toggle {
+      display: none;
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      cursor: pointer;
+      color: var(--text);
+      width: 40px;
+      height: 40px;
+      align-items: center;
+      justify-content: center;
+    }
+    .mobile-toggle svg { width: 20px; height: 20px; }
+
+    @media (max-width: 860px) {
+      .nav-links { display: none; }
+      .mobile-toggle { display: inline-flex; }
+      .nav.mobile-open .nav-links {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        position: absolute;
+        top: 72px;
+        left: 20px;
+        right: 20px;
+        padding: 12px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow-lg);
+        gap: 2px;
+      }
+      .nav.mobile-open .nav-links a {
+        padding: 12px 16px;
+        font-size: 0.95rem;
+      }
+      .nav.mobile-open .nav-cta {
+        margin-top: 8px;
+        justify-content: center;
+      }
+    }
+
+    /* ============================================================
+       HERO
+       ============================================================ */
+    .hero {
+      position: relative;
+      padding: 140px 0 120px;
+      text-align: center;
+      overflow: hidden;
+    }
+    .hero-bg {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .hero-bg::before,
+    .hero-bg::after {
+      content: '';
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(100px);
+      opacity: 0.35;
+      animation: float 20s ease-in-out infinite;
+    }
+    .hero-bg::before {
+      width: 600px;
+      height: 600px;
+      background: radial-gradient(circle, var(--accent), transparent 70%);
+      top: -200px;
+      left: 50%;
+      transform: translateX(-60%);
+    }
+    .hero-bg::after {
+      width: 500px;
+      height: 500px;
+      background: radial-gradient(circle, var(--accent-2), transparent 70%);
+      top: 100px;
+      right: -100px;
+      animation-delay: -10s;
+      opacity: 0.2;
+    }
+    @keyframes float {
+      0%, 100% { transform: translate(0, 0) scale(1); }
+      50% { transform: translate(30px, -30px) scale(1.1); }
+    }
+
+    .hero-content { position: relative; z-index: 1; }
+
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 16px;
+      background: rgba(129, 140, 248, 0.08);
+      border: 1px solid rgba(129, 140, 248, 0.22);
+      border-radius: 999px;
+      font-size: 0.83rem;
+      font-weight: 500;
+      color: var(--accent);
+      margin-bottom: 32px;
+      backdrop-filter: blur(10px);
+    }
+    .hero-badge .pulse {
+      position: relative;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+    }
+    .hero-badge .pulse::after {
+      content: '';
+      position: absolute;
+      inset: -3px;
+      border-radius: 50%;
+      background: var(--green);
+      opacity: 0.4;
+      animation: pulse 2s ease-out infinite;
+    }
+    @keyframes pulse {
+      0% { transform: scale(0.8); opacity: 0.6; }
+      100% { transform: scale(2.4); opacity: 0; }
+    }
+
+    .hero h1 {
+      font-size: clamp(2.5rem, 6vw, 4.5rem);
+      font-weight: 800;
+      line-height: 1.05;
+      letter-spacing: -0.04em;
+      margin-bottom: 28px;
+      max-width: 900px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+    .hero h1 .grad {
+      background: linear-gradient(120deg, var(--accent) 0%, var(--accent-3) 40%, var(--accent-2) 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      color: transparent;
+    }
+
+    .hero p.lead {
+      max-width: 620px;
+      margin: 0 auto 44px;
+      font-size: 1.15rem;
+      line-height: 1.7;
+      color: var(--text-2);
+    }
+    .hero p.lead code {
+      font-family: var(--font-mono);
+      font-size: 0.88em;
+      padding: 2px 7px;
+      background: rgba(129, 140, 248, 0.1);
+      border: 1px solid rgba(129, 140, 248, 0.15);
+      border-radius: 6px;
+      color: var(--accent);
+    }
+
+    .hero-actions {
+      display: flex;
+      gap: 14px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 14px 26px;
+      border-radius: 11px;
+      font-family: var(--font-sans);
+      font-size: 0.95rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      cursor: pointer;
+      border: none;
+      transition: transform 0.2s var(--ease), box-shadow 0.3s var(--ease), background 0.2s var(--ease);
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .btn svg { width: 18px; height: 18px; }
+    .btn:active { transform: translateY(1px) scale(0.99); }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-3));
+      color: #fff;
+      box-shadow: 0 8px 32px -8px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    }
+    .btn-primary:hover {
+      color: #fff;
+      transform: translateY(-2px);
+      box-shadow: 0 16px 48px -12px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border-2);
+    }
+    .btn-secondary:hover {
+      background: var(--surface-2);
+      color: var(--text);
+      border-color: var(--border-hover);
+      transform: translateY(-2px);
+    }
+
+    /* ============================================================
+       STATS STRIP
+       ============================================================ */
+    .stats {
+      position: relative;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      padding: 48px 0;
+      background: linear-gradient(180deg, var(--bg), var(--bg-2));
+    }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0;
+    }
+    .stat {
+      padding: 0 32px;
+      text-align: center;
+      border-left: 1px solid var(--border);
+    }
+    .stat:first-child { border-left: none; }
+    .stat-value {
+      font-size: 1.6rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      color: var(--text);
+      margin-bottom: 6px;
+      font-family: var(--font-mono);
+    }
+    .stat-value .grad {
+      background: linear-gradient(120deg, var(--accent), var(--accent-2));
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .stat-label {
+      font-size: 0.82rem;
+      color: var(--muted);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      font-weight: 500;
+    }
+    @media (max-width: 768px) {
+      .stats-grid { grid-template-columns: repeat(2, 1fr); gap: 32px 0; }
+      .stat:nth-child(3) { border-left: none; }
+      .stat { padding: 0 16px; }
+      .stat-value { font-size: 1.3rem; }
+    }
+
+    /* ============================================================
+       FEATURES
+       ============================================================ */
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+    }
+    .feature {
+      position: relative;
+      background: linear-gradient(180deg, var(--surface) 0%, var(--bg-2) 100%);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 32px;
+      transition: transform 0.3s var(--ease), border-color 0.3s var(--ease), box-shadow 0.3s var(--ease);
+      overflow: hidden;
+    }
+    .feature::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(600px circle at var(--mx, 50%) var(--my, 0%), rgba(129, 140, 248, 0.08), transparent 40%);
+      opacity: 0;
+      transition: opacity 0.4s var(--ease);
+      pointer-events: none;
+    }
+    .feature:hover {
+      border-color: var(--border-hover);
+      transform: translateY(-4px);
+      box-shadow: 0 24px 48px -24px rgba(129, 140, 248, 0.3);
+    }
+    .feature:hover::before { opacity: 1; }
+
+    .feature-icon {
+      display: grid;
+      place-items: center;
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, rgba(129, 140, 248, 0.15), rgba(192, 132, 252, 0.1));
+      border: 1px solid rgba(129, 140, 248, 0.2);
+      color: var(--accent);
+      margin-bottom: 22px;
+    }
+    .feature-icon svg { width: 22px; height: 22px; }
+
+    .feature h3 {
+      font-size: 1.1rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      margin-bottom: 10px;
+      color: var(--text);
+    }
+    .feature p {
+      font-size: 0.93rem;
+      color: var(--muted);
+      line-height: 1.65;
+    }
+    .feature code {
+      font-family: var(--font-mono);
+      font-size: 0.82em;
+      padding: 1px 6px;
+      background: rgba(129, 140, 248, 0.1);
+      border-radius: 5px;
+      color: var(--accent);
+    }
+
+    @media (max-width: 900px) { .features-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 600px) { .features-grid { grid-template-columns: 1fr; } }
+
+    /* ============================================================
+       USAGE (CODE TABS)
+       ============================================================ */
+    .usage-block {
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      overflow: hidden;
+      box-shadow: var(--shadow-lg);
+    }
+    .tabs {
+      display: flex;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .tab {
+      flex: 1;
+      padding: 18px 24px;
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-family: var(--font-sans);
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -1px;
+      transition: color 0.2s var(--ease), border-color 0.2s var(--ease), background 0.2s var(--ease);
+      letter-spacing: -0.01em;
+    }
+    .tab:hover { color: var(--text); background: rgba(255, 255, 255, 0.02); }
+    .tab.active { color: var(--text); border-bottom-color: var(--accent); }
+    .tab .tab-badge {
+      display: inline-block;
+      margin-left: 8px;
+      padding: 1px 7px;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 500;
+      background: rgba(129, 140, 248, 0.15);
+      color: var(--accent);
+      border-radius: 5px;
+    }
+
+    .panel { display: none; padding: 28px 32px; }
+    .panel.active { display: block; animation: fadeIn 0.3s var(--ease); }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .panel-desc {
+      color: var(--muted);
+      font-size: 0.92rem;
+      margin-bottom: 20px;
+      line-height: 1.6;
+    }
+
+    .command {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 18px;
+      margin-bottom: 12px;
+      font-family: var(--font-mono);
+      font-size: 0.88rem;
+      transition: border-color 0.2s var(--ease), background 0.2s var(--ease);
+    }
+    .command:hover { border-color: var(--border-hover); background: #0a0c10; }
+    .command:last-child { margin-bottom: 0; }
+    .command code { color: var(--text-2); flex: 1; overflow-x: auto; white-space: nowrap; }
+    .command code .prompt { color: var(--muted-2); user-select: none; }
+    .command code .cmd { color: var(--text); }
+    .command code .flag { color: var(--accent); }
+    .command code .arg { color: var(--accent-2); }
+    .command .copy {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.2s var(--ease);
+    }
+    .command .copy:hover { color: var(--accent); border-color: var(--border-hover); background: var(--surface-2); }
+    .command .copy.copied { color: var(--green); border-color: rgba(52, 211, 153, 0.3); }
+    .command .copy svg { width: 15px; height: 15px; }
+
+    @media (max-width: 640px) {
+      .tab { padding: 14px 16px; font-size: 0.82rem; }
+      .panel { padding: 20px; }
+      .command { font-size: 0.78rem; padding: 12px 14px; }
+    }
+
+    /* ============================================================
+       BUILD STEPS
+       ============================================================ */
+    .build-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    .step {
+      position: relative;
+      padding: 32px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      transition: border-color 0.2s var(--ease);
+    }
+    .step:hover { border-color: var(--border-2); }
+    .step-num {
+      display: inline-grid;
+      place-items: center;
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, rgba(129, 140, 248, 0.15), rgba(34, 211, 238, 0.1));
+      border: 1px solid rgba(129, 140, 248, 0.25);
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--accent);
+      margin-bottom: 18px;
+    }
+    .step h3 {
+      font-size: 1.05rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      margin-bottom: 8px;
+    }
+    .step p { color: var(--muted); font-size: 0.92rem; }
+    .step p code {
+      font-family: var(--font-mono);
+      font-size: 0.85em;
+      padding: 1px 6px;
+      background: rgba(129, 140, 248, 0.1);
+      border-radius: 5px;
+      color: var(--accent);
+    }
+
+    @media (max-width: 700px) { .build-grid { grid-template-columns: 1fr; } }
+
+    /* ============================================================
+       REQUIREMENTS
+       ============================================================ */
+    .req-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+    }
+    .req {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      padding: 20px 24px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      transition: border-color 0.2s var(--ease), transform 0.2s var(--ease);
+    }
+    .req:hover {
+      border-color: var(--border-hover);
+      transform: translateX(2px);
+    }
+    .req-check {
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: rgba(52, 211, 153, 0.12);
+      border: 1px solid rgba(52, 211, 153, 0.3);
+      color: var(--green);
+      margin-top: 2px;
+    }
+    .req-check svg { width: 12px; height: 12px; }
+    .req strong { display: block; font-size: 0.95rem; font-weight: 600; margin-bottom: 2px; }
+    .req span { color: var(--muted); font-size: 0.85rem; }
+
+    @media (max-width: 640px) { .req-grid { grid-template-columns: 1fr; } }
+
+    /* ============================================================
+       REPO STRUCTURE
+       ============================================================ */
+    .tree-wrap {
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+    .tree-head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 20px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+    .tree-dots { display: flex; gap: 7px; }
+    .tree-dots span { width: 11px; height: 11px; border-radius: 50%; }
+    .tree-dots span:nth-child(1) { background: #ff5f57; }
+    .tree-dots span:nth-child(2) { background: #febc2e; }
+    .tree-dots span:nth-child(3) { background: #28c840; }
+    .tree-title {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-left: 8px;
+    }
+    .tree-body {
+      padding: 24px 28px;
+      font-family: var(--font-mono);
+      font-size: 0.88rem;
+      line-height: 1.85;
+      color: var(--text-2);
+      overflow-x: auto;
+      white-space: pre;
+    }
+    .tree-body .dir { color: var(--accent); font-weight: 500; }
+    .tree-body .file { color: var(--text); }
+    .tree-body .cmt { color: var(--muted-2); }
+
+    /* ============================================================
+       SECURITY NOTICE
+       ============================================================ */
+    .notice {
+      display: flex;
+      gap: 20px;
+      align-items: flex-start;
+      padding: 28px 32px;
+      background: linear-gradient(135deg, rgba(251, 191, 36, 0.06), rgba(251, 191, 36, 0.02));
+      border: 1px solid rgba(251, 191, 36, 0.2);
+      border-radius: var(--radius-lg);
+      position: relative;
+      overflow: hidden;
+    }
+    .notice::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; bottom: 0;
+      width: 3px;
+      background: linear-gradient(180deg, var(--amber), rgba(251, 191, 36, 0.2));
+    }
+    .notice-icon {
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      background: rgba(251, 191, 36, 0.12);
+      color: var(--amber);
+    }
+    .notice-icon svg { width: 22px; height: 22px; }
+    .notice-content h3 {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--amber);
+      margin-bottom: 6px;
+    }
+    .notice-content p {
+      color: var(--text-2);
+      font-size: 0.92rem;
+      line-height: 1.65;
+    }
+
+    /* ============================================================
+       FOOTER
+       ============================================================ */
+    .footer {
+      border-top: 1px solid var(--border);
+      padding: 48px 0 40px;
+      background: var(--bg-2);
+    }
+    .footer-inner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 24px;
+    }
+    .footer-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    .footer-links {
+      display: flex;
+      gap: 24px;
+      font-size: 0.88rem;
+    }
+    .footer-links a { color: var(--muted); }
+    .footer-links a:hover { color: var(--accent); }
+
+    /* ============================================================
+       BACK TO TOP
+       ============================================================ */
+    .back-top {
+      position: fixed;
+      bottom: 28px;
+      right: 28px;
+      width: 44px;
+      height: 44px;
+      display: grid;
+      place-items: center;
+      background: var(--surface);
+      border: 1px solid var(--border-2);
+      border-radius: 50%;
+      color: var(--text);
+      cursor: pointer;
+      z-index: 90;
+      opacity: 0;
+      transform: translateY(12px);
+      pointer-events: none;
+      transition: all 0.3s var(--ease);
+      box-shadow: var(--shadow);
+    }
+    .back-top.visible {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+    .back-top:hover {
+      background: var(--surface-2);
+      border-color: var(--border-hover);
+      transform: translateY(-2px);
+    }
+    .back-top svg { width: 18px; height: 18px; }
+
+    /* ============================================================
+       REVEAL ANIMATIONS
+       ============================================================ */
+    [data-reveal] {
+      opacity: 0;
+      transform: translateY(24px);
+      transition: opacity 0.8s var(--ease-out), transform 0.8s var(--ease-out);
+    }
+    [data-reveal].in-view {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    [data-reveal][data-delay="1"] { transition-delay: 0.08s; }
+    [data-reveal][data-delay="2"] { transition-delay: 0.16s; }
+    [data-reveal][data-delay="3"] { transition-delay: 0.24s; }
+    [data-reveal][data-delay="4"] { transition-delay: 0.32s; }
+    [data-reveal][data-delay="5"] { transition-delay: 0.40s; }
+    [data-reveal][data-delay="6"] { transition-delay: 0.48s; }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+      [data-reveal] { opacity: 1; transform: none; }
+    }
+
+    /* Focus states for a11y */
+    a:focus-visible, button:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 3px;
+      border-radius: 6px;
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- ================= NAV ================= -->
+  <nav class="nav" id="nav">
+    <div class="container nav-inner">
+      <a href="#" class="brand" aria-label="TICore home">
+        <span class="brand-mark">TI</span>
+        <span>TICore</span>
+      </a>
+
+      <ul class="nav-links" id="navLinks">
+        <li><a href="#features">Features</a></li>
+        <li><a href="#usage">Usage</a></li>
+        <li><a href="#build">Build</a></li>
+        <li><a href="#structure">Structure</a></li>
+        <li>
+          <a href="https://github.com/ItsMynaX/TICore" target="_blank" rel="noopener" class="nav-cta">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.1.79-.25.79-.55v-2.1c-3.2.7-3.87-1.36-3.87-1.36-.52-1.32-1.27-1.67-1.27-1.67-1.04-.71.08-.7.08-.7 1.15.08 1.75 1.18 1.75 1.18 1.02 1.75 2.68 1.24 3.33.95.1-.74.4-1.24.72-1.53-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.29 1.18-3.1-.12-.29-.51-1.46.11-3.05 0 0 .96-.31 3.15 1.18.92-.26 1.9-.39 2.88-.39.98 0 1.96.13 2.88.39 2.19-1.49 3.15-1.18 3.15-1.18.62 1.59.23 2.76.11 3.05.73.81 1.18 1.84 1.18 3.1 0 4.41-2.69 5.38-5.25 5.67.41.35.78 1.05.78 2.12v3.15c0 .3.21.66.8.55C20.21 21.39 23.5 17.08 23.5 12 23.5 5.65 18.35.5 12 .5z"/></svg>
+            GitHub
+          </a>
+        </li>
+      </ul>
+
+      <button class="mobile-toggle" id="mobileToggle" aria-label="Toggle menu" aria-expanded="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ================= HERO ================= -->
+  <header class="hero">
+    <div class="hero-bg" aria-hidden="true"></div>
+    <div class="container hero-content">
+      <div class="hero-badge" data-reveal>
+        <span class="pulse"></span>
+        Written in Rust · Windows 10 / 11 · x64
+      </div>
+
+      <h1 data-reveal data-delay="1">
+        Run processes with<br />
+        <span class="grad">SYSTEM &amp; TrustedInstaller</span><br />
+        privileges.
+      </h1>
+
+      <p class="lead" data-reveal data-delay="2">
+        TICore is a Rust-based CLI for Windows that spawns processes with
+        <code>NT AUTHORITY\SYSTEM</code> or <code>NT SERVICE\TrustedInstaller</code>
+        privileges — with intelligent UAC handling and service validation.
+      </p>
+
+      <div class="hero-actions" data-reveal data-delay="3">
+        <a class="btn btn-primary" href="https://github.com/ItsMynaX/TICore" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.1.79-.25.79-.55v-2.1c-3.2.7-3.87-1.36-3.87-1.36-.52-1.32-1.27-1.67-1.27-1.67-1.04-.71.08-.7.08-.7 1.15.08 1.75 1.18 1.75 1.18 1.02 1.75 2.68 1.24 3.33.95.1-.74.4-1.24.72-1.53-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.29 1.18-3.1-.12-.29-.51-1.46.11-3.05 0 0 .96-.31 3.15 1.18.92-.26 1.9-.39 2.88-.39.98 0 1.96.13 2.88.39 2.19-1.49 3.15-1.18 3.15-1.18.62 1.59.23 2.76.11 3.05.73.81 1.18 1.84 1.18 3.1 0 4.41-2.69 5.38-5.25 5.67.41.35.78 1.05.78 2.12v3.15c0 .3.21.66.8.55C20.21 21.39 23.5 17.08 23.5 12 23.5 5.65 18.35.5 12 .5z"/></svg>
+            View on GitHub
+          </a>
+        <a class="btn btn-secondary" href="#usage">
+          See usage
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- ================= STATS ================= -->
+  <div class="stats">
+    <div class="container">
+      <div class="stats-grid">
+        <div class="stat" data-reveal>
+          <div class="stat-value"><span class="grad">100%</span></div>
+          <div class="stat-label">Rust</div>
+        </div>
+        <div class="stat" data-reveal data-delay="1">
+          <div class="stat-value">x64</div>
+          <div class="stat-label">Architecture</div>
+        </div>
+        <div class="stat" data-reveal data-delay="2">
+          <div class="stat-value"><span class="grad">2</span></div>
+          <div class="stat-label">Privilege levels</div>
+        </div>
+        <div class="stat" data-reveal data-delay="3">
+          <div class="stat-value">0</div>
+          <div class="stat-label">External runtime deps</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= FEATURES ================= -->
+  <section id="features">
+    <div class="container">
+      <div class="section-head" data-reveal>
+        <div class="eyebrow">Capabilities</div>
+        <h2>Everything you need to elevate privileges.</h2>
+        <p>Six core capabilities engineered for reliability, clarity, and safe privilege escalation on Windows.</p>
+      </div>
+
+      <div class="features-grid">
+        <article class="feature" data-reveal>
+          <div class="feature-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          </div>
+          <h3>SYSTEM privilege</h3>
+          <p>Use <code>-S</code> to steal the primary access token from <code>winlogon.exe</code> and spawn a new process as <code>NT AUTHORITY\SYSTEM</code>.</p>
+        </article>
+
+        <article class="feature" data-reveal data-delay="1">
+          <div class="feature-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+          </div>
+          <h3>TrustedInstaller privilege</h3>
+          <p>Use <code>-TI</code> to leverage the Windows Modules Installer service and run processes as <code>NT SERVICE\TrustedInstaller</code> — the highest level on Windows.</p>
+        </article>
+
+        <article class="feature" data-reveal data-delay="2">
+          <div class="feature-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+          </div>
+          <h3>Smart UAC elevation</h3>
+          <p>Administrator rights are checked first. UAC prompt only appears when truly needed, via <code>ShellExecuteW</code> with the <code>runas</code> verb.</p>
+        </article>
+
+        <article class="feature" data-reveal data-delay="3">
+          <div class="feature-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
+          </div>
+          <h3>Service &amp; process validation</h3>
+          <p>Verifies that the <code>TrustedInstaller</code> service is running and <code>winlogon.exe</code> exists before executing — fail-fast and fail-safe.</p>
+        </article>
+
+        <article class="feature" data-reveal data-delay="4">
+          <div class="feature-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17l6-6-6-6M12 19h8"/></svg>
+          </div>
+          <h3>Modern console output</h3>
+          <p>Colorized ANSI CLI output makes privilege escalation progress easy to follow and debug step by step.</p>
+        </article>
+
+        <article class="feature" data-reveal data-delay="5">
+          <div class="feature-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/></svg>
+          </div>
+          <h3>Built with Rust</h3>
+          <p>Memory safety, zero-cost abstractions, and a single self-contained binary with no external runtime dependencies.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= USAGE ================= -->
+  <section id="usage" style="background: var(--bg-2); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);">
+    <div class="container">
+      <div class="section-head" data-reveal>
+        <div class="eyebrow">Usage</div>
+        <h2>Two flags. Infinite possibilities.</h2>
+        <p>Point TICore at any executable and choose your target privilege level.</p>
+      </div>
+
+      <div class="usage-block" data-reveal>
+        <div class="tabs" role="tablist">
+          <button class="tab active" data-tab="system" role="tab" aria-selected="true">
+            <code>-S</code> Run as SYSTEM <span class="tab-badge">SYSTEM</span>
+          </button>
+          <button class="tab" data-tab="ti" role="tab" aria-selected="false">
+            <code>-TI</code> Run as TrustedInstaller <span class="tab-badge">TI</span>
+          </button>
+        </div>
+
+        <div class="panel active" id="panel-system" role="tabpanel">
+          <p class="panel-desc">
+            Spawns a process under <code style="font-family:var(--font-mono);color:var(--accent);font-size:0.9em;">NT AUTHORITY\SYSTEM</code> by duplicating the primary access token from <code style="font-family:var(--font-mono);color:var(--accent);font-size:0.9em;">winlogon.exe</code>.
+          </p>
+
+          <div class="command">
+            <code><span class="prompt">$ </span><span class="cmd">TICore.exe</span> <span class="flag">-S</span> <span class="arg">cmd.exe</span></code>
+            <button class="copy" data-copy="TICore.exe -S cmd.exe" aria-label="Copy command">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            </button>
+          </div>
+
+          <div class="command">
+            <code><span class="prompt">$ </span><span class="cmd">TICore.exe</span> <span class="flag">-S</span> <span class="arg">powershell.exe</span> <span class="arg">-NoProfile</span></code>
+            <button class="copy" data-copy="TICore.exe -S powershell.exe -NoProfile" aria-label="Copy command">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            </button>
+          </div>
+
+          <div class="command">
+            <code><span class="prompt">$ </span><span class="cmd">TICore.exe</span> <span class="flag">-S</span> <span class="arg">C:\Tools\dump.exe</span></code>
+            <button class="copy" data-copy="TICore.exe -S C:\Tools\dump.exe" aria-label="Copy command">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="panel" id="panel-ti" role="tabpanel">
+          <p class="panel-desc">
+            Leverages the Windows Modules Installer service to run a process as <code style="font-family:var(--font-mono);color:var(--accent);font-size:0.9em;">NT SERVICE\TrustedInstaller</code>.
+          </p>
+
+          <div class="command">
+            <code><span class="prompt">$ </span><span class="cmd">TICore.exe</span> <span class="flag">-TI</span> <span class="arg">cmd.exe</span></code>
+            <button class="copy" data-copy="TICore.exe -TI cmd.exe" aria-label="Copy command">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            </button>
+          </div>
+
+          <div class="command">
+            <code><span class="prompt">$ </span><span class="cmd">TICore.exe</span> <span class="flag">-TI</span> <span class="arg">notepad.exe</span></code>
+            <button class="copy" data-copy="TICore.exe -TI notepad.exe" aria-label="Copy command">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            </button>
+          </div>
+
+          <div class="command">
+            <code><span class="prompt">$ </span><span class="cmd">TICore.exe</span> <span class="flag">-TI</span> <span class="arg">C:\Windows\System32\regedit.exe</span></code>
+            <button class="copy" data-copy="TICore.exe -TI C:\Windows\System32\regedit.exe" aria-label="Copy command">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= BUILD ================= -->
+  <section id="build">
+    <div class="container">
+      <div class="section-head" data-reveal>
+        <div class="eyebrow">Getting Started</div>
+        <h2>Build in under a minute.</h2>
+        <p>Requires the Rust toolchain. Once built, run with Administrator rights.</p>
+      </div>
+
+      <div class="build-grid">
+        <div class="step" data-reveal>
+          <div class="step-num">01</div>
+          <h3>Clone the repository</h3>
+          <p>Pull down the source from GitHub using <code>git clone</code>.</p>
+        </div>
+        <div class="step" data-reveal data-delay="1">
+          <div class="step-num">02</div>
+          <h3>Build the release binary</h3>
+          <p>Run <code>cargo build --release</code> — the binary lands at <code>target/release/TICore.exe</code>.</p>
+        </div>
+        <div class="step" data-reveal data-delay="2">
+          <div class="step-num">03</div>
+          <h3>Launch with Administrator rights</h3>
+          <p>Open an elevated terminal, then invoke <code>TICore.exe</code> with the flags you need.</p>
+        </div>
+        <div class="step" data-reveal data-delay="3">
+          <div class="step-num">04</div>
+          <h3>Verify the target privilege</h3>
+          <p>Inside the spawned shell, run <code>whoami</code> to confirm SYSTEM or TrustedInstaller.</p>
+        </div>
+      </div>
+
+      <div style="margin-top: 20px;" data-reveal>
+        <div class="tree-wrap">
+          <div class="tree-head">
+            <div class="tree-dots"><span></span><span></span><span></span></div>
+            <div class="tree-title">terminal — build from source</div>
+          </div>
+          <div class="tree-body"><span class="cmt"># Clone the repository</span>
+<span class="dir">git</span> clone https://github.com/ItsMynaX/TICore.git
+<span class="dir">cd</span> TICore
+
+<span class="cmt"># Build the release binary</span>
+<span class="dir">cargo</span> build --release
+
+<span class="cmt"># Binary is at:</span>
+<span class="cmt">#   target/release/TICore.exe</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= REQUIREMENTS ================= -->
+  <section id="requirements" style="background: var(--bg-2); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);">
+    <div class="container">
+      <div class="section-head" data-reveal>
+        <div class="eyebrow">Requirements</div>
+        <h2>What you need to run TICore.</h2>
+        <p>A minimal, well-defined set of prerequisites.</p>
+      </div>
+
+      <div class="req-grid">
+        <div class="req" data-reveal>
+          <span class="req-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span>
+          <div><strong>Windows 10 or 11 (x64)</strong><span>Target operating system</span></div>
+        </div>
+        <div class="req" data-reveal data-delay="1">
+          <span class="req-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span>
+          <div><strong>Rust toolchain</strong><span>Only required when building from source</span></div>
+        </div>
+        <div class="req" data-reveal data-delay="2">
+          <span class="req-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span>
+          <div><strong>Administrator rights</strong><span>Mandatory for privilege elevation</span></div>
+        </div>
+        <div class="req" data-reveal data-delay="3">
+          <span class="req-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span>
+          <div><strong>TrustedInstaller service</strong><span>Must be running (for the <code style="font-family:var(--font-mono);font-size:0.9em;color:var(--accent);">-TI</code> flag)</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= STRUCTURE ================= -->
+  <section id="structure">
+    <div class="container">
+      <div class="section-head" data-reveal>
+        <div class="eyebrow">Repository</div>
+        <h2>A clean, focused codebase.</h2>
+        <p>Every file has a purpose. Nothing more, nothing less.</p>
+      </div>
+
+      <div class="tree-wrap" data-reveal>
+        <div class="tree-head">
+          <div class="tree-dots"><span></span><span></span><span></span></div>
+          <div class="tree-title">TICore/ — repository structure</div>
+        </div>
+        <div class="tree-body"><span class="dir">TICore/</span>
+├── <span class="dir">src/</span>              <span class="cmt"># Main Rust source code</span>
+├── <span class="file">.gitignore</span>
+├── <span class="file">Cargo.toml</span>        <span class="cmt"># Package manifest &amp; dependencies</span>
+├── <span class="file">Cargo.lock</span>
+├── <span class="file">LICENSE</span>
+├── <span class="file">README.md</span>
+├── <span class="file">app.manifest</span>      <span class="cmt"># Requests Administrator privileges</span>
+└── <span class="file">build.rs</span>          <span class="cmt"># Custom build script</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= SECURITY NOTICE ================= -->
+  <section style="padding-top: 0;">
+    <div class="container">
+      <div class="notice" data-reveal>
+        <div class="notice-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        </div>
+        <div class="notice-content">
+          <h3>Use responsibly</h3>
+          <p>
+            TICore performs privilege escalation and interacts with core Windows security
+            primitives. Use it only on systems you own or have explicit authorization to
+            test. Misuse may violate security policies or applicable law.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= FOOTER ================= -->
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <span class="brand-mark" style="width:28px;height:28px;font-size:0.7rem;">TI</span>
+        <span>© 2026 TICore · Crafted by <a href="https://github.com/ItsMynaX" target="_blank" rel="noopener" style="color:var(--text-2);">ItsMynaX</a></span>
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/ItsMynaX/TICore" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/ItsMynaX/TICore/blob/main/LICENSE" target="_blank" rel="noopener">License</a>
+        <a href="https://github.com/ItsMynaX/TICore/issues" target="_blank" rel="noopener">Issues</a>
+      </div>
+    </div>
+  </footer>
+
+  <button class="back-top" id="backTop" aria-label="Back to top">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+  </button>
+
+  <script>
+    // ---------- Nav scroll state ----------
+    const nav = document.getElementById('nav');
+    const backTop = document.getElementById('backTop');
+
+    window.addEventListener('scroll', () => {
+      const y = window.scrollY;
+      nav.classList.toggle('scrolled', y > 8);
+      backTop.classList.toggle('visible', y > 600);
+    }, { passive: true });
+
+    // ---------- Mobile menu ----------
+    const mobileToggle = document.getElementById('mobileToggle');
+    mobileToggle.addEventListener('click', () => {
+      const open = nav.classList.toggle('mobile-open');
+      mobileToggle.setAttribute('aria-expanded', open);
+    });
+    document.querySelectorAll('#navLinks a').forEach(a =>
+      a.addEventListener('click', () => nav.classList.remove('mobile-open'))
+    );
+
+    // ---------- Back to top ----------
+    backTop.addEventListener('click', () =>
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    );
+
+    // ---------- Reveal on scroll ----------
+    const revealEls = document.querySelectorAll('[data-reveal]');
+    if ('IntersectionObserver' in window) {
+      const io = new IntersectionObserver((entries) => {
+        entries.forEach(e => {
+          if (e.isIntersecting) {
+            e.target.classList.add('in-view');
+            io.unobserve(e.target);
+          }
+        });
+      }, { threshold: 0.12, rootMargin: '0px 0px -60px 0px' });
+      revealEls.forEach(el => io.observe(el));
+    } else {
+      revealEls.forEach(el => el.classList.add('in-view'));
+    }
+
+    // ---------- Feature hover glow ----------
+    document.querySelectorAll('.feature').forEach(card => {
+      card.addEventListener('mousemove', (e) => {
+        const r = card.getBoundingClientRect();
+        card.style.setProperty('--mx', `${e.clientX - r.left}px`);
+        card.style.setProperty('--my', `${e.clientY - r.top}px`);
+      });
+    });
+
+    // ---------- Tabs ----------
+    const tabs = document.querySelectorAll('.tab');
+    tabs.forEach(tab => {
+      tab.addEventListener('click', () => {
+        const name = tab.dataset.tab;
+        tabs.forEach(t => {
+          const active = t === tab;
+          t.classList.toggle('active', active);
+          t.setAttribute('aria-selected', active);
+        });
+        document.querySelectorAll('.panel').forEach(p => {
+          p.classList.toggle('active', p.id === `panel-${name}`);
+        });
+      });
+    });
+
+    // ---------- Copy buttons ----------
+    document.querySelectorAll('.copy').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const text = btn.dataset.copy;
+        try {
+          await navigator.clipboard.writeText(text);
+          const original = btn.innerHTML;
+          btn.classList.add('copied');
+          btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>';
+          setTimeout(() => {
+            btn.classList.remove('copied');
+            btn.innerHTML = original;
+          }, 1600);
+        } catch (e) {
+          // fallback: no-op
+        }
+      });
+    });
+  </script>
+</body>
+</html>
