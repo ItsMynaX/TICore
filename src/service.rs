@@ -27,7 +27,8 @@ pub fn ensure_running() -> Result<()> {
             }
         }
 
-        let _ = StartServiceW(svc.0, None);
+        // Retain the error for diagnostics; another caller may race to start it.
+        let start_error = StartServiceW(svc.0, None).err();
 
         for _ in 0..50 {
             if let Ok(s) = query(svc.0) {
@@ -38,6 +39,9 @@ pub fn ensure_running() -> Result<()> {
             std::thread::sleep(std::time::Duration::from_millis(100));
         }
 
+        if let Some(err) = start_error {
+            bail!("{TI} did not reach RUNNING within 5s; StartServiceW failed: {err}");
+        }
         bail!("{TI} did not reach RUNNING within 5s");
     }
 }
@@ -53,6 +57,9 @@ pub fn pid() -> Result<u32> {
         let s = query(svc.0)?;
         if s.dwCurrentState != SERVICE_RUNNING {
             bail!("{TI} not running");
+        }
+        if s.dwProcessId == 0 {
+            bail!("{TI} is marked RUNNING but has no process ID");
         }
         Ok(s.dwProcessId)
     }
@@ -75,6 +82,9 @@ unsafe fn query(svc: SC_HANDLE) -> Result<SERVICE_STATUS_PROCESS> {
             Some(&mut buf),
             &mut needed,
         )?;
+    }
+    if needed < std::mem::size_of::<SERVICE_STATUS_PROCESS>() as u32 {
+        bail!("QueryServiceStatusEx returned an incomplete status structure ({needed} bytes)");
     }
     Ok(unsafe {
         std::ptr::read_unaligned(buf.as_ptr() as *const SERVICE_STATUS_PROCESS)

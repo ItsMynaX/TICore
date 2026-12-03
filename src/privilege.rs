@@ -1,7 +1,7 @@
 use anyhow::{bail, Context, Result};
 use windows::core::PCWSTR;
 use windows::Win32::Foundation::{
-    CloseHandle, GetLastError, ERROR_NOT_ALL_ASSIGNED, HANDLE, LUID,
+    CloseHandle, GetLastError, SetLastError, ERROR_NOT_ALL_ASSIGNED, ERROR_SUCCESS, HANDLE, LUID,
 };
 use windows::Win32::Security::{
     AdjustTokenPrivileges, LookupPrivilegeValueW, SE_PRIVILEGE_ENABLED,
@@ -41,8 +41,12 @@ pub fn enable(names: &[PCWSTR]) -> Result<()> {
             tp.Privileges[0].Luid = luid;
             tp.Privileges[0].Attributes = SE_PRIVILEGE_ENABLED;
 
-            let _ = AdjustTokenPrivileges(token.0, false, Some(&tp), 0, None, None);
-
+            // AdjustTokenPrivileges may succeed while not assigning every privilege.
+            SetLastError(ERROR_SUCCESS);
+            if let Err(err) = AdjustTokenPrivileges(token.0, false, Some(&tp), 0, None, None) {
+                missing.push(format!("{name:?} ({err})"));
+                continue;
+            }
             if GetLastError() == ERROR_NOT_ALL_ASSIGNED {
                 missing.push(format!("{name:?} (not held)"));
             }

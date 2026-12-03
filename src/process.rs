@@ -72,8 +72,10 @@ pub fn pinned_find(image_name: &str) -> Result<PinnedProcess> {
             }
         };
 
-        let expected = format!("\\{image_name}");
-        if path.ends_with(&expected) {
+        let actual_name = std::path::Path::new(&path)
+            .file_name()
+            .and_then(|name| name.to_str());
+        if actual_name.map_or(false, |name| name.eq_ignore_ascii_case(image_name)) {
             return Ok(PinnedProcess(handle));
         }
 
@@ -116,8 +118,10 @@ fn snapshot_find(image_name: &str) -> Result<Option<u32>> {
 }
 
 fn image_path(proc: HANDLE) -> Result<String> {
-    let mut buf = [0u16; 1024];
-    let mut size = buf.len() as u32;
+    // Maximum documented Windows path size, including the terminating NUL.
+    const MAX_PATH_CHARS: usize = 32_768;
+    let mut buf = vec![0u16; MAX_PATH_CHARS];
+    let mut size = (buf.len() - 1) as u32;
     unsafe {
         QueryFullProcessImageNameW(
             proc,
@@ -126,7 +130,10 @@ fn image_path(proc: HANDLE) -> Result<String> {
             &mut size,
         )?;
     }
+    if size as usize >= buf.len() {
+        bail!("process image path exceeded the supported buffer");
+    }
     Ok(OsString::from_wide(&buf[..size as usize])
         .to_string_lossy()
-        .to_string())
+        .into_owned())
 }

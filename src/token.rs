@@ -2,7 +2,7 @@ use anyhow::{bail, Context, Result};
 use std::mem::size_of;
 use windows::core::{w, PCWSTR};
 use windows::Win32::Foundation::{
-    CloseHandle, GetLastError, ERROR_NOT_ALL_ASSIGNED, HANDLE, LUID,
+    CloseHandle, GetLastError, SetLastError, ERROR_NOT_ALL_ASSIGNED, ERROR_SUCCESS, HANDLE, LUID,
 };
 use windows::Win32::Security::{
     AdjustTokenPrivileges, DuplicateTokenEx, ImpersonateLoggedOnUser,
@@ -187,7 +187,9 @@ fn enable_tcb_on_thread() -> Result<()> {
         tp.Privileges[0].Luid = luid;
         tp.Privileges[0].Attributes = SE_PRIVILEGE_ENABLED;
 
-        let _ = AdjustTokenPrivileges(tok.0, false, Some(&tp), 0, None, None);
+        SetLastError(ERROR_SUCCESS);
+        AdjustTokenPrivileges(tok.0, false, Some(&tp), 0, None, None)
+            .context("AdjustTokenPrivileges(SeTcbPrivilege)")?;
         if GetLastError() == ERROR_NOT_ALL_ASSIGNED {
             bail!("SeTcbPrivilege not held on impersonation token");
         }

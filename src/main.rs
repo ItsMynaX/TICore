@@ -64,12 +64,31 @@ fn is_elevated() -> bool {
     }
 }
 
+/// Quote one argument using the Microsoft C runtime command-line rules.
+/// This preserves spaces, embedded quotes, and trailing backslashes.
 fn quote(s: &str) -> String {
-    if s.contains(' ') {
-        format!("\"{}\"", s.replace('"', "\\\""))
-    } else {
-        s.to_string()
+    let mut out = String::with_capacity(s.len() + 2);
+    out.push('"');
+    let mut backslashes = 0usize;
+
+    for ch in s.chars() {
+        match ch {
+            '\\' => backslashes += 1,
+            '"' => {
+                out.extend(std::iter::repeat('\\').take(backslashes * 2 + 1));
+                out.push('"');
+                backslashes = 0;
+            }
+            _ => {
+                out.extend(std::iter::repeat('\\').take(backslashes));
+                backslashes = 0;
+                out.push(ch);
+            }
+        }
     }
+    out.extend(std::iter::repeat('\\').take(backslashes * 2));
+    out.push('"');
+    out
 }
 
 fn self_elevate() -> Result<()> {
