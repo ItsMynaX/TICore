@@ -1,26 +1,49 @@
 # TICore
 
-A sleek, lightweight Rust-based tool for Windows privilege escalation. TICore allows you to spawn processes with the highest possible privileges: `NT AUTHORITY\SYSTEM` or `NT SERVICE\TrustedInstaller`.
+TICore is a Windows-only Rust command-line utility that can launch a child process using a duplicated local Windows access token. It supports the local `SYSTEM` account and the `TrustedInstaller` service account.
+
+> **Important:** These modes require an already elevated administrator process and depend on Windows security policy, token privileges, service state, and session configuration. Use only on Windows systems you own or are authorized to administer. This project is not a UAC bypass and does not grant privileges to a non-administrator account.
 
 ## Features
 
-- **Run as SYSTEM (`-S`)**: Steals the primary access token from `winlogon.exe` and spawns a new process with SYSTEM privileges.
-- **Run as TrustedInstaller (`-TI`)**: Leverages the Windows Modules Installer service to spawn a process with TrustedInstaller privileges.
-- **Smart Elevation**: Automatically checks for Administrator rights and triggers a UAC prompt only when necessary (via `ShellExecuteW` with `runas`).
-- **Service & Process Checks**: Verifies if the `TrustedInstaller` service is running and if `winlogon.exe` exists before attempting execution.
-- **Modern Console Output**: ANSI-colored output for clear, readable CLI feedback.
+- `-S <program> [args...]`: request a child process using a `SYSTEM` token.
+- `-TI <program> [args...]`: request a child process using the `TrustedInstaller` service token.
+- `--headless`: do not reassign the token to the current interactive session.
+- `-version`: print the package version.
+- Automatic UAC elevation through the standard Windows `runas` shell verb when the current process is not elevated.
 
-## Prerequisites
+The implementation currently uses `services.exe` as its SYSTEM token source. The TrustedInstaller mode starts/checks the `TrustedInstaller` service and obtains its process token. Behavior can vary across Windows versions and hardened configurations.
 
-- Windows 10 or Windows 11 (x64).
-- [Rust](https://www.rust-lang.org/tools/install) toolchain (if building from source).
-- Administrator privileges are required to execute the elevation commands.
+## Requirements
+
+- Windows 10 or Windows 11 (x64 recommended).
+- Rust toolchain with the Windows MSVC target.
+- An administrator account and an elevated process for the requested operations.
 
 ## Build
 
-Clone the repository and build the release binary:
-
-```bash
+```powershell
 git clone https://github.com/ItsMynaX/TICore.git
 cd TICore
 cargo build --release
+```
+
+The release executable is written to `target\release\TICore.exe`.
+
+## Usage
+
+```powershell
+.\TICore.exe -version
+.\TICore.exe -S "C:\Windows\System32\cmd.exe"
+.\TICore.exe -TI "C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile
+.\TICore.exe -S "C:\Windows\System32\cmd.exe" --headless
+```
+
+Quote paths containing spaces as shown. Arguments are passed using Windows command-line quoting rules.
+
+## Limitations
+
+- A successful launch request does not guarantee that the child application itself will work; application control, session isolation, and Windows security policy still apply.
+- Interactive session reassignment requires the relevant token privilege and may fail on systems where it is unavailable.
+- `--headless` avoids interactive-session reassignment; it does not make a GUI application usable in Session 0.
+- This repository should be tested on each supported Windows build before production use. A successful cross-platform source inspection is not a substitute for a Windows build and runtime test.
