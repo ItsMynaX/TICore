@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.7] - 2026-12-04
+
+### Added
+- Add an application icon to TICore.
+
+### Improved
+- Optimize shell performance and behavior.
+
 ## [0.1.6] - 2026-12-04
 
 ### Added

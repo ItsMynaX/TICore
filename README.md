@@ -71,3 +71,9 @@ Quote paths containing spaces as shown. Arguments are passed using Windows comma
 ### Security validation scope in 0.1.6
 
 This release improves service-state handling and process-enumeration error reporting, but it does **not** yet verify the `services.exe` executable against the canonical Windows system directory or independently validate the source token's user SID as LocalSystem. Those checks remain required before describing the token-acquisition path as fully hardened.
+
+
+## Version 0.1.7
+
+- Add an application icon to TICore.
+- Optimize shell performance and behavior.
