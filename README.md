@@ -10,6 +10,7 @@ TICore is a Windows-only Rust command-line utility that can launch a child proce
 - `-TI <program> [args...]`: request a child process using the `TrustedInstaller` service token.
 - `--headless`: do not reassign the token to the current interactive session.
 - `-version`: print the package version.
+- `--diagnose`: run read-only checks for elevation, whether `services.exe` can be opened and its image name verified, and TrustedInstaller service state.
 - Automatic UAC elevation through the standard Windows `runas` shell verb when the current process is not elevated.
 
 The implementation currently uses `services.exe` as its SYSTEM token source. The TrustedInstaller mode starts/checks the `TrustedInstaller` service and obtains its process token. Behavior can vary across Windows versions and hardened configurations.
@@ -58,3 +59,15 @@ Quote paths containing spaces as shown. Arguments are passed using Windows comma
 - Report the initial process-snapshot enumeration failure instead of treating it
   as an empty process list.
 - Add unit tests for Windows command-line argument quoting.
+
+
+## Version 0.1.6
+
+- Poll TrustedInstaller service states explicitly, including start/stop pending states, with a bounded 30-second timeout.
+- Surface service query failures and unexpected states instead of silently treating them as transient.
+- Distinguish normal process-snapshot exhaustion (`ERROR_NO_MORE_FILES`) from unexpected enumeration errors.
+- Add a read-only `--diagnose` command for basic environment troubleshooting.
+
+### Security validation scope in 0.1.6
+
+This release improves service-state handling and process-enumeration error reporting, but it does **not** yet verify the `services.exe` executable against the canonical Windows system directory or independently validate the source token's user SID as LocalSystem. Those checks remain required before describing the token-acquisition path as fully hardened.
