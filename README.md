@@ -47,3 +47,14 @@ Quote paths containing spaces as shown. Arguments are passed using Windows comma
 - Interactive session reassignment requires the relevant token privilege and may fail on systems where it is unavailable.
 - `--headless` avoids interactive-session reassignment; it does not make a GUI application usable in Session 0.
 - This repository should be tested on each supported Windows build before production use. A successful cross-platform source inspection is not a substitute for a Windows build and runtime test.
+
+
+## Version 0.1.5
+
+- Fail closed if `RevertToSelf` fails, preventing continued execution on a thread
+  whose impersonation state is unknown.
+- Treat `--headless` as a TICore option only when it is the final argument, so
+  child arguments with the same spelling are preserved.
+- Report the initial process-snapshot enumeration failure instead of treating it
+  as an empty process list.
+- Add unit tests for Windows command-line argument quoting.
