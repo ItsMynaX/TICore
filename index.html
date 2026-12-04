@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TICore — Run as SYSTEM & TrustedInstaller</title>
   <link rel="icon" href="icon.ico">
-  <meta name="description" content="TICore is a Rust-based CLI for Windows that spawns processes with NT AUTHORITY\SYSTEM and NT SERVICE\TrustedInstaller privileges." />
+  <meta name="description" content="TICore is a Windows-only Rust CLI utility that launches a child process using a duplicated local Windows access token — NT AUTHORITY\SYSTEM or NT SERVICE\TrustedInstaller — from an already-elevated administrator process." />
   <meta name="theme-color" content="#08090c" />
   <meta property="og:title" content="TICore — Run as SYSTEM & TrustedInstaller" />
-  <meta property="og:description" content="A Rust-based privilege escalation CLI for Windows. Run any process as SYSTEM or TrustedInstaller with intelligent UAC handling." />
+  <meta property="og:description" content="A Windows-only Rust CLI utility for launching processes under SYSTEM or TrustedInstaller tokens. Requires an already-elevated administrator process — not a UAC bypass." />
   <meta property="og:type" content="website" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -967,6 +967,140 @@
       outline-offset: 3px;
       border-radius: 6px;
     }
+
+    /* ============================================================
+       VERSION TAG (nav)
+       ============================================================ */
+    .version-tag {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 600;
+      color: var(--muted);
+      background: var(--surface-2);
+      border: 1px solid var(--border-2);
+      padding: 2px 7px;
+      border-radius: 999px;
+      margin-left: 2px;
+    }
+    @media (max-width: 420px) { .version-tag { display: none; } }
+
+    /* ============================================================
+       FAQ
+       ============================================================ */
+    .faq-list { display: flex; flex-direction: column; gap: 12px; }
+    .faq-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      transition: border-color 0.2s var(--ease);
+    }
+    .faq-item:hover { border-color: var(--border-2); }
+    .faq-item summary {
+      list-style: none;
+      cursor: pointer;
+      padding: 20px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      font-weight: 600;
+      font-size: 0.98rem;
+      color: var(--text);
+    }
+    .faq-item summary::-webkit-details-marker { display: none; }
+    .faq-item summary::after {
+      content: '';
+      width: 9px;
+      height: 9px;
+      border-right: 2px solid var(--muted);
+      border-bottom: 2px solid var(--muted);
+      transform: rotate(45deg);
+      transition: transform 0.25s var(--ease);
+      flex-shrink: 0;
+    }
+    .faq-item[open] summary::after { transform: rotate(-135deg); }
+    .faq-item .faq-a {
+      padding: 0 24px 20px;
+      color: var(--muted);
+      font-size: 0.92rem;
+      line-height: 1.7;
+    }
+    .faq-item .faq-a code {
+      font-family: var(--font-mono);
+      font-size: 0.85em;
+      padding: 1px 6px;
+      background: rgba(129, 140, 248, 0.1);
+      border-radius: 5px;
+      color: var(--accent);
+    }
+
+    /* ============================================================
+       CHANGELOG
+       ============================================================ */
+    .changelog-list { display: flex; flex-direction: column; gap: 20px; }
+    .changelog-entry {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 28px 32px;
+    }
+    .changelog-head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+    .changelog-version {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 1.05rem;
+      color: var(--text);
+    }
+    .changelog-date { font-size: 0.82rem; color: var(--muted); }
+    .changelog-tag {
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 3px 9px;
+      border-radius: 999px;
+      display: inline-block;
+    }
+    .tag-added { background: rgba(52, 211, 153, 0.12); color: var(--green); border: 1px solid rgba(52, 211, 153, 0.25); }
+    .tag-fixed { background: rgba(251, 191, 36, 0.12); color: var(--amber); border: 1px solid rgba(251, 191, 36, 0.25); }
+    .changelog-group { margin-bottom: 14px; }
+    .changelog-group:last-child { margin-bottom: 0; }
+    .changelog-group h4 { margin-bottom: 8px; }
+    .changelog-group ul { padding-left: 20px; color: var(--text-2); font-size: 0.92rem; line-height: 1.7; }
+    .changelog-note {
+      margin-top: 16px;
+      padding: 14px 16px;
+      background: rgba(251, 191, 36, 0.05);
+      border: 1px solid rgba(251, 191, 36, 0.15);
+      border-radius: 10px;
+      font-size: 0.88rem;
+      color: var(--text-2);
+      line-height: 1.6;
+    }
+
+    @media (max-width: 640px) {
+      .notice { padding: 22px 20px; gap: 14px; }
+      .notice-icon { width: 36px; height: 36px; }
+      .changelog-entry { padding: 22px 20px; }
+      .faq-item summary { padding: 16px 18px; font-size: 0.92rem; }
+      .faq-item .faq-a { padding: 0 18px 16px; }
+    }
+    @media (max-width: 1000px) and (min-width: 861px) {
+      .nav-links a { padding: 8px 10px; font-size: 0.85rem; }
+      .nav-links { gap: 2px; }
+    }
+    @media (max-width: 480px) {
+      .tab .tab-badge { display: none; }
+      .tab { font-size: 0.75rem; padding: 12px 8px; }
+      .hero-badge { font-size: 0.74rem; padding: 6px 12px; }
+    }
   </style>
 </head>
 
@@ -978,13 +1112,15 @@
       <a href="#" class="brand" aria-label="TICore home">
         <span class="brand-mark">TI</span>
         <span>TICore</span>
+        <span class="version-tag">v0.1.6</span>
       </a>
 
       <ul class="nav-links" id="navLinks">
         <li><a href="#features">Features</a></li>
         <li><a href="#usage">Usage</a></li>
         <li><a href="#build">Build</a></li>
-        <li><a href="#structure">Structure</a></li>
+        <li><a href="#faq">FAQ</a></li>
+        <li><a href="#changelog">Changelog</a></li>
         <li>
           <a href="https://github.com/ItsMynaX/TICore" target="_blank" rel="noopener" class="nav-cta">
             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.1.79-.25.79-.55v-2.1c-3.2.7-3.87-1.36-3.87-1.36-.52-1.32-1.27-1.67-1.27-1.67-1.04-.71.08-.7.08-.7 1.15.08 1.75 1.18 1.75 1.18 1.02 1.75 2.68 1.24 3.33.95.1-.74.4-1.24.72-1.53-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.29 1.18-3.1-.12-.29-.51-1.46.11-3.05 0 0 .96-.31 3.15 1.18.92-.26 1.9-.39 2.88-.39.98 0 1.96.13 2.88.39 2.19-1.49 3.15-1.18 3.15-1.18.62 1.59.23 2.76.11 3.05.73.81 1.18 1.84 1.18 3.1 0 4.41-2.69 5.38-5.25 5.67.41.35.78 1.05.78 2.12v3.15c0 .3.21.66.8.55C20.21 21.39 23.5 17.08 23.5 12 23.5 5.65 18.35.5 12 .5z"/></svg>
@@ -1005,7 +1141,7 @@
     <div class="container hero-content">
       <div class="hero-badge" data-reveal>
         <span class="pulse"></span>
-        Written in Rust · Windows 10 / 11 · x64
+        v0.1.6 · Written in Rust · Windows 10 / 11 (x64)
       </div>
 
       <h1 data-reveal data-delay="1">
@@ -1015,9 +1151,10 @@
       </h1>
 
       <p class="lead" data-reveal data-delay="2">
-        TICore is a Rust-based CLI for Windows that spawns processes with
-        <code>NT AUTHORITY\SYSTEM</code> or <code>NT SERVICE\TrustedInstaller</code>
-        privileges — with intelligent UAC handling and service validation.
+        TICore is a Windows-only Rust CLI utility that launches a child process using a
+        duplicated local Windows access token — <code>NT AUTHORITY\SYSTEM</code> or
+        <code>NT SERVICE\TrustedInstaller</code>. It requires an already-elevated
+        administrator process and is not a UAC bypass.
       </p>
 
       <div class="hero-actions" data-reveal data-delay="3">
@@ -1062,8 +1199,8 @@
     <div class="container">
       <div class="section-head" data-reveal>
         <div class="eyebrow">Capabilities</div>
-        <h2>Everything you need to elevate privileges.</h2>
-        <p>Six core capabilities engineered for reliability, clarity, and safe privilege escalation on Windows.</p>
+        <h2>Everything the CLI can do.</h2>
+        <p>Core capabilities engineered for reliability, clarity, and transparency when working with Windows tokens.</p>
       </div>
 
       <div class="features-grid">
@@ -1071,40 +1208,40 @@
           <div class="feature-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
           </div>
-          <h3>SYSTEM privilege</h3>
-          <p>Use <code>-S</code> to steal the primary access token from <code>winlogon.exe</code> and spawn a new process as <code>NT AUTHORITY\SYSTEM</code>.</p>
+          <h3>SYSTEM token (<code>-S</code>)</h3>
+          <p>Requests a child process using a duplicated <code>NT AUTHORITY\SYSTEM</code> token, sourced from <code>services.exe</code>.</p>
         </article>
 
         <article class="feature" data-reveal data-delay="1">
           <div class="feature-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
           </div>
-          <h3>TrustedInstaller privilege</h3>
-          <p>Use <code>-TI</code> to leverage the Windows Modules Installer service and run processes as <code>NT SERVICE\TrustedInstaller</code> — the highest level on Windows.</p>
+          <h3>TrustedInstaller token (<code>-TI</code>)</h3>
+          <p>Starts or checks the Windows Modules Installer service and requests a child process using its <code>NT SERVICE\TrustedInstaller</code> token.</p>
         </article>
 
         <article class="feature" data-reveal data-delay="2">
           <div class="feature-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17l6-6-6-6M12 19h8"/></svg>
           </div>
-          <h3>Smart UAC elevation</h3>
-          <p>Administrator rights are checked first. UAC prompt only appears when truly needed, via <code>ShellExecuteW</code> with the <code>runas</code> verb.</p>
+          <h3>Headless mode (<code>--headless</code>)</h3>
+          <p>Skips reassigning the token to the current interactive session. Doesn't make a GUI application usable inside Session 0.</p>
         </article>
 
         <article class="feature" data-reveal data-delay="3">
           <div class="feature-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
           </div>
-          <h3>Service &amp; process validation</h3>
-          <p>Verifies that the <code>TrustedInstaller</code> service is running and <code>winlogon.exe</code> exists before executing — fail-fast and fail-safe.</p>
+          <h3>Version &amp; diagnostics</h3>
+          <p>Print the version with <code>-version</code>, or run read-only checks with <code>--diagnose</code> — elevation, <code>services.exe</code> validation, TrustedInstaller state.</p>
         </article>
 
         <article class="feature" data-reveal data-delay="4">
           <div class="feature-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17l6-6-6-6M12 19h8"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
           </div>
-          <h3>Modern console output</h3>
-          <p>Colorized ANSI CLI output makes privilege escalation progress easy to follow and debug step by step.</p>
+          <h3>Automatic UAC elevation</h3>
+          <p>Re-launches itself through the standard Windows <code>runas</code> shell verb when the current process isn't already elevated.</p>
         </article>
 
         <article class="feature" data-reveal data-delay="5">
@@ -1123,42 +1260,38 @@
     <div class="container">
       <div class="section-head" data-reveal>
         <div class="eyebrow">Usage</div>
-        <h2>Two flags. Infinite possibilities.</h2>
-        <p>Point TICore at any executable and choose your target privilege level.</p>
+        <h2>Two flags, one diagnostic command.</h2>
+        <p>Point TICore at any executable, choose a target token, or just check your environment first.</p>
       </div>
 
       <div class="usage-block" data-reveal>
         <div class="tabs" role="tablist">
           <button class="tab active" data-tab="system" role="tab" aria-selected="true">
-            <code>-S</code> Run as SYSTEM <span class="tab-badge">SYSTEM</span>
+            <code>-S</code> SYSTEM <span class="tab-badge">SYSTEM</span>
           </button>
           <button class="tab" data-tab="ti" role="tab" aria-selected="false">
-            <code>-TI</code> Run as TrustedInstaller <span class="tab-badge">TI</span>
+            <code>-TI</code> TrustedInstaller <span class="tab-badge">TI</span>
+          </button>
+          <button class="tab" data-tab="diag" role="tab" aria-selected="false">
+            <code>--diagnose</code> Diagnose <span class="tab-badge">INFO</span>
           </button>
         </div>
 
         <div class="panel active" id="panel-system" role="tabpanel">
           <p class="panel-desc">
-            Spawns a process under <code style="font-family:var(--font-mono);color:var(--accent);font-size:0.9em;">NT AUTHORITY\SYSTEM</code> by duplicating the primary access token from <code style="font-family:var(--font-mono);color:var(--accent);font-size:0.9em;">winlogon.exe</code>.
+            Requests a child process under <code style="font-family:var(--font-mono);color:var(--accent);font-size:0.9em;">NT AUTHORITY\SYSTEM</code> using a token duplicated from <code style="font-family:var(--font-mono);color:var(--accent);font-size:0.9em;">services.exe</code>. Add <code style="font-family:var(--font-mono);color:var(--accent);font-size:0.9em;">--headless</code> to skip interactive-session reassignment.
           </p>
 
           <div class="command">
-            <code><span class="prompt">$ </span><span class="cmd">TICore.exe</span> <span class="flag">-S</span> <span class="arg">cmd.exe</span></code>
-            <button class="copy" data-copy="TICore.exe -S cmd.exe" aria-label="Copy command">
+            <code><span class="prompt">$ </span><span class="cmd">.\TICore.exe</span> <span class="flag">-S</span> <span class="arg">&quot;C:\Windows\System32\cmd.exe&quot;</span></code>
+            <button class="copy" data-copy=".\TICore.exe -S &quot;C:\Windows\System32\cmd.exe&quot;" aria-label="Copy command">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
             </button>
           </div>
 
           <div class="command">
-            <code><span class="prompt">$ </span><span class="cmd">TICore.exe</span> <span class="flag">-S</span> <span class="arg">powershell.exe</span> <span class="arg">-NoProfile</span></code>
-            <button class="copy" data-copy="TICore.exe -S powershell.exe -NoProfile" aria-label="Copy command">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-            </button>
-          </div>
-
-          <div class="command">
-            <code><span class="prompt">$ </span><span class="cmd">TICore.exe</span> <span class="flag">-S</span> <span class="arg">C:\Tools\dump.exe</span></code>
-            <button class="copy" data-copy="TICore.exe -S C:\Tools\dump.exe" aria-label="Copy command">
+            <code><span class="prompt">$ </span><span class="cmd">.\TICore.exe</span> <span class="flag">-S</span> <span class="arg">&quot;C:\Windows\System32\cmd.exe&quot;</span> <span class="flag">--headless</span></code>
+            <button class="copy" data-copy=".\TICore.exe -S &quot;C:\Windows\System32\cmd.exe&quot; --headless" aria-label="Copy command">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
             </button>
           </div>
@@ -1166,26 +1299,32 @@
 
         <div class="panel" id="panel-ti" role="tabpanel">
           <p class="panel-desc">
-            Leverages the Windows Modules Installer service to run a process as <code style="font-family:var(--font-mono);color:var(--accent);font-size:0.9em;">NT SERVICE\TrustedInstaller</code>.
+            Starts or checks the Windows Modules Installer (<code style="font-family:var(--font-mono);color:var(--accent);font-size:0.9em;">TrustedInstaller</code>) service and requests a child process using its <code style="font-family:var(--font-mono);color:var(--accent);font-size:0.9em;">NT SERVICE\TrustedInstaller</code> token.
           </p>
 
           <div class="command">
-            <code><span class="prompt">$ </span><span class="cmd">TICore.exe</span> <span class="flag">-TI</span> <span class="arg">cmd.exe</span></code>
-            <button class="copy" data-copy="TICore.exe -TI cmd.exe" aria-label="Copy command">
+            <code><span class="prompt">$ </span><span class="cmd">.\TICore.exe</span> <span class="flag">-TI</span> <span class="arg">&quot;C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe&quot;</span> <span class="arg">-NoProfile</span></code>
+            <button class="copy" data-copy=".\TICore.exe -TI &quot;C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile" aria-label="Copy command">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="panel" id="panel-diag" role="tabpanel">
+          <p class="panel-desc">
+            Read-only commands — print the installed version, or run environment checks (elevation status, <code style="font-family:var(--font-mono);color:var(--accent);font-size:0.9em;">services.exe</code> validation, TrustedInstaller service state) without launching anything.
+          </p>
+
+          <div class="command">
+            <code><span class="prompt">$ </span><span class="cmd">.\TICore.exe</span> <span class="flag">-version</span></code>
+            <button class="copy" data-copy=".\TICore.exe -version" aria-label="Copy command">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
             </button>
           </div>
 
           <div class="command">
-            <code><span class="prompt">$ </span><span class="cmd">TICore.exe</span> <span class="flag">-TI</span> <span class="arg">notepad.exe</span></code>
-            <button class="copy" data-copy="TICore.exe -TI notepad.exe" aria-label="Copy command">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-            </button>
-          </div>
-
-          <div class="command">
-            <code><span class="prompt">$ </span><span class="cmd">TICore.exe</span> <span class="flag">-TI</span> <span class="arg">C:\Windows\System32\regedit.exe</span></code>
-            <button class="copy" data-copy="TICore.exe -TI C:\Windows\System32\regedit.exe" aria-label="Copy command">
+            <code><span class="prompt">$ </span><span class="cmd">.\TICore.exe</span> <span class="flag">--diagnose</span></code>
+            <button class="copy" data-copy=".\TICore.exe --diagnose" aria-label="Copy command">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
             </button>
           </div>
@@ -1212,7 +1351,7 @@
         <div class="step" data-reveal data-delay="1">
           <div class="step-num">02</div>
           <h3>Build the release binary</h3>
-          <p>Run <code>cargo build --release</code> — the binary lands at <code>target/release/TICore.exe</code>.</p>
+          <p>Run <code>cargo build --release</code> — the binary lands at <code>target\release\TICore.exe</code>.</p>
         </div>
         <div class="step" data-reveal data-delay="2">
           <div class="step-num">03</div>
@@ -1221,8 +1360,8 @@
         </div>
         <div class="step" data-reveal data-delay="3">
           <div class="step-num">04</div>
-          <h3>Verify the target privilege</h3>
-          <p>Inside the spawned shell, run <code>whoami</code> to confirm SYSTEM or TrustedInstaller.</p>
+          <h3>Verify, or diagnose first</h3>
+          <p>Run <code>whoami</code> inside the spawned shell, or run <code>TICore.exe --diagnose</code> beforehand to check your environment.</p>
         </div>
       </div>
 
@@ -1240,7 +1379,7 @@
 <span class="dir">cargo</span> build --release
 
 <span class="cmt"># Binary is at:</span>
-<span class="cmt">#   target/release/TICore.exe</span></div>
+<span class="cmt">#   target\release\TICore.exe</span></div>
         </div>
       </div>
     </div>
@@ -1262,7 +1401,7 @@
         </div>
         <div class="req" data-reveal data-delay="1">
           <span class="req-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span>
-          <div><strong>Rust toolchain</strong><span>Only required when building from source</span></div>
+          <div><strong>Rust toolchain (MSVC target)</strong><span>Only required when building from source</span></div>
         </div>
         <div class="req" data-reveal data-delay="2">
           <span class="req-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span>
@@ -1303,6 +1442,95 @@
     </div>
   </section>
 
+  <!-- ================= FAQ ================= -->
+  <section id="faq" style="background: var(--bg-2); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);">
+    <div class="container">
+      <div class="section-head" data-reveal>
+        <div class="eyebrow">FAQ</div>
+        <h2>Common questions.</h2>
+        <p>Straight answers, pulled directly from the project documentation.</p>
+      </div>
+
+      <div class="faq-list">
+        <details class="faq-item" data-reveal>
+          <summary>Does TICore bypass UAC or grant admin rights to a standard user?</summary>
+          <div class="faq-a">No. TICore is not a UAC bypass. Every mode requires an already-elevated administrator process — it does not grant privileges to a non-administrator account.</div>
+        </details>
+        <details class="faq-item" data-reveal data-delay="1">
+          <summary>Does a successful launch guarantee the child app will work?</summary>
+          <div class="faq-a">No. Application control, session isolation, and Windows security policy still apply after the process is spawned — a successful request just means the launch call itself succeeded.</div>
+        </details>
+        <details class="faq-item" data-reveal data-delay="2">
+          <summary>What does <code>--headless</code> actually do?</summary>
+          <div class="faq-a">It skips reassigning the token to the current interactive session. It does not make a GUI application usable inside Session 0.</div>
+        </details>
+        <details class="faq-item" data-reveal data-delay="3">
+          <summary>Does TICore behave the same on every Windows build?</summary>
+          <div class="faq-a">No — behavior can vary across Windows versions and hardened configurations. Test on each supported Windows build before relying on it in production.</div>
+        </details>
+        <details class="faq-item" data-reveal data-delay="4">
+          <summary>Is the token-acquisition path fully hardened?</summary>
+          <div class="faq-a">Not yet, as of 0.1.6. It doesn't verify <code>services.exe</code> against the canonical Windows system directory, or independently validate the source token's SID as LocalSystem. Those checks are planned follow-up work.</div>
+        </details>
+        <details class="faq-item" data-reveal data-delay="5">
+          <summary>What's <code>--diagnose</code> for?</summary>
+          <div class="faq-a">A read-only check of elevation status, whether <code>services.exe</code> can be opened and its image verified, and TrustedInstaller service state — useful for troubleshooting without changing anything.</div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= CHANGELOG ================= -->
+  <section id="changelog">
+    <div class="container">
+      <div class="section-head" data-reveal>
+        <div class="eyebrow">Changelog</div>
+        <h2>What's changed.</h2>
+        <p>Notable changes are documented release by release.</p>
+      </div>
+
+      <div class="changelog-list">
+        <div class="changelog-entry" data-reveal>
+          <div class="changelog-head">
+            <span class="changelog-version">v0.1.6</span>
+            <span class="changelog-date">2026-12-04</span>
+          </div>
+          <div class="changelog-group">
+            <h4><span class="changelog-tag tag-added">Added</span></h4>
+            <ul>
+              <li>Read-only <code>--diagnose</code> command for elevation, <code>services.exe</code>, and TrustedInstaller status checks.</li>
+            </ul>
+          </div>
+          <div class="changelog-group">
+            <h4><span class="changelog-tag tag-fixed">Fixed</span></h4>
+            <ul>
+              <li>TrustedInstaller startup now handles pending, stopped, paused, and unexpected service states explicitly.</li>
+              <li>Service status query failures are reported instead of being silently ignored.</li>
+              <li>Process enumeration now treats only <code>ERROR_NO_MORE_FILES</code> as normal completion and reports other errors.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="changelog-entry" data-reveal data-delay="1">
+          <div class="changelog-head">
+            <span class="changelog-version">v0.1.5</span>
+          </div>
+          <div class="changelog-group">
+            <ul>
+              <li>Fail closed if <code>RevertToSelf</code> fails.</li>
+              <li>Preserve child arguments named <code>--headless</code> unless the option is final.</li>
+              <li>Report initial process snapshot enumeration failures.</li>
+              <li>Add command-line quoting unit tests.</li>
+            </ul>
+          </div>
+          <div class="changelog-note">
+            <strong>Security follow-up:</strong> canonical system-directory validation for <code>services.exe</code> and explicit LocalSystem SID verification aren't included in this release — they remain follow-up work.
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- ================= SECURITY NOTICE ================= -->
   <section style="padding-top: 0;">
     <div class="container">
@@ -1311,11 +1539,14 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
         </div>
         <div class="notice-content">
-          <h3>Use responsibly</h3>
+          <h3>Not a UAC bypass</h3>
           <p>
-            TICore performs privilege escalation and interacts with core Windows security
-            primitives. Use it only on systems you own or have explicit authorization to
-            test. Misuse may violate security policies or applicable law.
+            SYSTEM and TrustedInstaller modes require an already-elevated administrator
+            process and depend on Windows security policy, token privileges, service state,
+            and session configuration. TICore does not grant privileges to a
+            non-administrator account. Use it only on Windows systems you own or are
+            explicitly authorized to administer — misuse may violate security policies or
+            applicable law.
           </p>
         </div>
       </div>
