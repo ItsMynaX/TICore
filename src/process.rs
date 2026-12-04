@@ -1,4 +1,4 @@
-use anyhow::{bail, Result};
+use anyhow::{bail, Context, Result};
 use std::ffi::OsString;
 use std::os::windows::ffi::OsStringExt;
 use windows::core::PWSTR;
@@ -95,9 +95,9 @@ fn snapshot_find(image_name: &str) -> Result<Option<u32>> {
         let mut e = PROCESSENTRY32W::default();
         e.dwSize = std::mem::size_of::<PROCESSENTRY32W>() as u32;
 
-        if Process32FirstW(snap.0, &mut e).is_err() {
-            return Ok(None);
-        }
+        Process32FirstW(snap.0, &mut e)
+            .map_err(anyhow::Error::from)
+            .context("Process32FirstW")?;
 
         loop {
             let name = OsString::from_wide(&e.szExeFile)

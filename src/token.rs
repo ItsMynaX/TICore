@@ -89,7 +89,11 @@ pub fn acquire_ti(interactive: bool) -> Result<Token> {
         Ok(ti_primary)
     })();
 
-    unsafe { let _ = RevertToSelf(); }
+    // A failed revert leaves this thread impersonating. Do not allow the
+    // caller to continue on a thread with an unexpected security context.
+    if unsafe { RevertToSelf() }.is_err() {
+        std::process::abort();
+    }
 
     result
 }
@@ -121,7 +125,11 @@ pub fn acquire_system(interactive: bool) -> Result<Token> {
             enable_tcb_on_thread()?;
             set_session(sys_primary.handle(), current_session()?)
         })();
-        unsafe { let _ = RevertToSelf(); }
+        // Continuing after a failed revert would leave the current thread
+        // impersonating SYSTEM. Fail closed rather than returning a live thread.
+        if unsafe { RevertToSelf() }.is_err() {
+            std::process::abort();
+        }
         r?;
     }
 

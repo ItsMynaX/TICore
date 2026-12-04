@@ -141,8 +141,11 @@ fn main() -> Result<()> {
         return Ok(());
     }
 
-    let headless = a.iter().any(|s| s == "--headless");
-    let rest: Vec<&String> = a.iter().skip(1).filter(|s| *s != "--headless").collect();
+    // Treat --headless as a mode option only when it is the final CLI token.
+    // This preserves an identically named argument intended for the child.
+    let headless = a.last().map_or(false, |s| s == "--headless");
+    let command_end = if headless { a.len() - 1 } else { a.len() };
+    let rest: Vec<&String> = a.iter().take(command_end).skip(1).collect();
 
     match a.first().map(String::as_str) {
         Some("-S" | "--sys") => {
@@ -175,4 +178,34 @@ fn main() -> Result<()> {
         None => {}
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::quote;
+
+    #[test]
+    fn quote_preserves_plain_arguments() {
+        assert_eq!(quote("hello"), r#""hello""#);
+    }
+
+    #[test]
+    fn quote_handles_spaces() {
+        assert_eq!(quote("hello world"), r#""hello world""#);
+    }
+
+    #[test]
+    fn quote_escapes_embedded_quotes() {
+        assert_eq!(quote(r#"a"b"#), r#""a\"b""#);
+    }
+
+    #[test]
+    fn quote_doubles_trailing_backslashes() {
+        assert_eq!(quote(r#"C:\folder\"#), r#""C:\folder\\""#);
+    }
+
+    #[test]
+    fn quote_handles_empty_argument() {
+        assert_eq!(quote(""), r#""""#);
+    }
 }
