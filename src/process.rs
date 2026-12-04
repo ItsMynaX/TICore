@@ -2,7 +2,7 @@ use anyhow::{bail, Context, Result};
 use std::ffi::OsString;
 use std::os::windows::ffi::OsStringExt;
 use windows::core::PWSTR;
-use windows::Win32::Foundation::{CloseHandle, HANDLE};
+use windows::Win32::Foundation::{CloseHandle, GetLastError, ERROR_NO_MORE_FILES, HANDLE};
 use windows::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W,
     TH32CS_SNAPPROCESS,
@@ -87,10 +87,10 @@ pub fn pinned_find(image_name: &str) -> Result<PinnedProcess> {
 
 fn snapshot_find(image_name: &str) -> Result<Option<u32>> {
     unsafe {
-        let snap = PinnedProcess::from_raw(CreateToolhelp32Snapshot(
-            TH32CS_SNAPPROCESS,
-            0,
-        )?);
+        let snap = PinnedProcess::from_raw(
+            CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0)
+                .context("CreateToolhelp32Snapshot")?,
+        );
 
         let mut e = PROCESSENTRY32W::default();
         e.dwSize = std::mem::size_of::<PROCESSENTRY32W>() as u32;
@@ -109,8 +109,13 @@ fn snapshot_find(image_name: &str) -> Result<Option<u32>> {
                 return Ok(Some(e.th32ProcessID));
             }
 
-            if Process32NextW(snap.0, &mut e).is_err() {
-                break;
+            if let Err(err) = Process32NextW(snap.0, &mut e) {
+                // ERROR_NO_MORE_FILES is the normal end-of-enumeration signal.
+                // Any other error must be surfaced rather than hiding a partial scan.
+                if GetLastError() == ERROR_NO_MORE_FILES {
+                    break;
+                }
+                return Err(err).context("Process32NextW");
             }
         }
         Ok(None)

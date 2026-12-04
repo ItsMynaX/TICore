@@ -37,6 +37,7 @@ fn usage() {
     println!("  -TI <cmd> [--headless]   run as TrustedInstaller");
     println!("  -S  <cmd> [--headless]   run as SYSTEM");
     println!("  -version                 print version");
+    println!("  --diagnose               run read-only environment checks");
 }
 
 /// True only if the *current process token* is elevated (UAC-approved),
@@ -119,6 +120,27 @@ fn self_elevate() -> Result<()> {
     Ok(())
 }
 
+
+/// Read-only checks intended to make support reports actionable. This does
+/// not enable privileges, start services, or acquire/duplicate access tokens.
+fn diagnose() {
+    println!("{C}TICore{R} {D}v{VERSION} diagnostics{R}");
+    println!(
+        "  elevation: {}",
+        if is_elevated() { "yes" } else { "no" }
+    );
+
+    match ticore::process::pinned_find("services.exe") {
+        Ok(_process) => println!("  services.exe: found; opened process image name verified"),
+        Err(err) => println!("  services.exe: unavailable ({err:#})"),
+    }
+
+    match ticore::service::pid() {
+        Ok(pid) => println!("  TrustedInstaller: RUNNING (PID {pid})"),
+        Err(err) => println!("  TrustedInstaller: not ready ({err:#})"),
+    }
+}
+
 fn main() -> Result<()> {
     enable_ansi();
     let a: Vec<String> = std::env::args().skip(1).collect();
@@ -130,6 +152,10 @@ fn main() -> Result<()> {
         }
         Some("-version" | "--version" | "-V") => {
             println!("{C}TICore{R} v{VERSION}");
+            return Ok(());
+        }
+        Some("--diagnose" | "-diagnose") => {
+            diagnose();
             return Ok(());
         }
         _ => {}
